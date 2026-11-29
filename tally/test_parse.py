@@ -30,3 +30,14 @@ assert wrap("one two three four", 90, w) == ["one two", "three", "four"]
 assert wrap("abcdefghijkl", 50, w) == ["abcde", "fghij", "kl"]
 assert wrap("a\nb", 90, w) == ["a", "b"]
 print("wrap ok")
+
+from main import parse_form, config_text, esc, setup_page
+assert parse_form("ssid=The+Tin&pw=a%26b%3Dc") == {"ssid": "The Tin", "pw": "a&b=c"}
+assert parse_form("ssid=Caf%C3%A9&pw=") == {"ssid": "Café", "pw": ""}
+assert parse_form("ssid=100%") == {"ssid": "100%"}  # stray % kept
+ns = {}
+exec(config_text('my "net"', "pa'ss\\word"), ns)
+assert ns["SSID"] == 'my "net"' and ns["PASSWORD"] == "pa'ss\\word"
+assert esc('<a href="x">&') == "&lt;a href=&quot;x&quot;&gt;&amp;"
+assert '<option value="&lt;evil&gt;">' in setup_page(["<evil>"])
+print("setup ok")

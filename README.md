@@ -10,6 +10,7 @@ The screen turns red when the camera is on air and black when it is off air.
 - "Lost" mode: beeps and flashes the screen to find the unit
 - Adjustable screen brightness (20% at startup)
 - Key1 (front button) shows WiFi, IP address and battery level for 5 s
+- WiFi setup from your phone: no computer needed to change networks
 - Reconnects automatically if WiFi drops; reboots itself after a crash
 
 ## OSC commands
@@ -27,6 +28,19 @@ Send OSC messages to UDP port **8000** on the Stick's IP address (press Key1 to 
 | `/rick` | none | Play a short jingle |
 
 Any arguments sent with `/tally/...` are ignored. A message fits about 5 lines of roughly 20 characters.
+
+## WiFi setup
+
+Hold **Key1 for 3 s**. The Stick becomes an open WiFi hotspot called `Tally-XXXX`
+and its screen shows the address to open.
+
+1. On your phone, join the `Tally-XXXX` network (it has no internet; that's expected).
+2. Open `http://192.168.4.1`.
+3. Pick or type your network name, enter the password and tap **Save and restart**.
+
+Setup also starts by itself when no WiFi is saved, or when the Stick can't connect
+within 30 s of power-on. In that case it gives up after 5 minutes and retries the
+saved network. A WiFi drop during a show never starts setup; the Stick just reconnects.
 
 ## Installation
 
@@ -50,7 +64,9 @@ git clone https://github.com/Splashaudio/M5_Tally_light.git
 cd M5_Tally_light
 ```
 
-### 3. Set your WiFi details
+### 3. Set your WiFi details (optional)
+
+You can skip this and use [WiFi setup](#wifi-setup) on the Stick instead.
 
 ```bash
 cp tally/wifi_config.example.py tally/wifi_config.py
@@ -75,11 +91,13 @@ python3 -m mpremote
 ### 6. Copy the files to the Stick
 
 ```bash
-python3 -m mpremote resume cp tally/wifi_config.py :/flash/wifi_config.py
+python3 -m mpremote resume cp tally/main.py :/flash/main.py
 ```
 
+If you made `wifi_config.py` in step 3:
+
 ```bash
-python3 -m mpremote resume cp tally/main.py :/flash/main.py
+python3 -m mpremote resume cp tally/wifi_config.py :/flash/wifi_config.py
 ```
 
 ### 7. Run `main.py` at boot (skip the UiFlow menu)
@@ -92,7 +110,7 @@ To get the UiFlow menu back later, hold **Key1 (BtnA)** while pressing reset.
 
 ### 8. Restart
 
-Press the reset button on the Stick. It shows **Connecting** and then goes black once it is on WiFi. Press Key1 to see its IP address.
+Press the reset button on the Stick. It shows **Connecting** and then goes black once it is on WiFi. Press Key1 to see its IP address. If you skipped step 3, it starts [WiFi setup](#wifi-setup) instead.
 
 Tip: reserve the Stick's IP address in your router (DHCP reservation) so the address does not change.
 
@@ -126,5 +144,5 @@ python3 tally/test_parse.py
 
 - `tally/main.py`: the tally firmware
 - `tally/wifi_config.example.py`: template for your WiFi details
-- `tally/test_parse.py`: tests for the OSC parser and text wrapping
+- `tally/test_parse.py`: tests for the OSC parser, text wrapping and setup form
 - `BlinkTest/`: a simple screen-flash test sketch for the StickS3
