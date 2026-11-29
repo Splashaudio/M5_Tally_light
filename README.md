@@ -44,17 +44,25 @@ saved network. A WiFi drop during a show never starts setup; the Stick just reco
 
 ## Installation
 
-### What you need
+### Easy way: install from your browser
+
+Open the [web installer](https://splashaudio.github.io/M5_Tally_light/) in Chrome or Edge on a computer and follow the three steps:
+put the Stick in download mode (hold power until the green LED blinks), click **Install**, then power-cycle it
+(double-tap power to switch off, press once to switch on) and set up WiFi from your phone.
+
+### Manual install
+
+#### What you need
 
 - M5Stack StickS3 and a USB-C data cable
 - A computer with Python 3
 - A 2.4 GHz WiFi network
 
-### 1. Flash UiFlow2 firmware
+#### 1. Flash UiFlow2 firmware
 
 Install [M5Burner](https://docs.m5stack.com/en/download), pick the **UiFlow2** firmware for the StickS3 and burn it to the device.
 
-### 2. Get the code
+#### 2. Get the code
 
 ```bash
 git clone https://github.com/Splashaudio/M5_Tally_light.git
@@ -64,7 +72,7 @@ git clone https://github.com/Splashaudio/M5_Tally_light.git
 cd M5_Tally_light
 ```
 
-### 3. Set your WiFi details (optional)
+#### 3. Set your WiFi details (optional)
 
 You can skip this and use [WiFi setup](#wifi-setup) on the Stick instead.
 
@@ -74,13 +82,13 @@ cp tally/wifi_config.example.py tally/wifi_config.py
 
 Edit `tally/wifi_config.py` and enter your network name and password. This file is gitignored, so your password is never committed.
 
-### 4. Install mpremote
+#### 4. Install mpremote
 
 ```bash
 pip3 install mpremote pyserial
 ```
 
-### 5. Stop the running program
+#### 5. Stop the running program
 
 UiFlow starts a program at boot, which blocks file uploads. Open the REPL, press **Ctrl-C** a few times until you see a `>>>` prompt, then exit with **Ctrl-]**:
 
@@ -88,7 +96,7 @@ UiFlow starts a program at boot, which blocks file uploads. Open the REPL, press
 python3 -m mpremote
 ```
 
-### 6. Copy the files to the Stick
+#### 6. Copy the files to the Stick
 
 ```bash
 python3 -m mpremote resume cp tally/main.py :/flash/main.py
@@ -100,7 +108,7 @@ If you made `wifi_config.py` in step 3:
 python3 -m mpremote resume cp tally/wifi_config.py :/flash/wifi_config.py
 ```
 
-### 7. Run `main.py` at boot (skip the UiFlow menu)
+#### 7. Run `main.py` at boot (skip the UiFlow menu)
 
 ```bash
 python3 -m mpremote resume exec "import esp32; n = esp32.NVS('uiflow'); n.set_u8('boot_option', 0); n.commit()"
@@ -108,7 +116,7 @@ python3 -m mpremote resume exec "import esp32; n = esp32.NVS('uiflow'); n.set_u8
 
 To get the UiFlow menu back later, hold **Key1 (BtnA)** while pressing reset.
 
-### 8. Restart
+#### 8. Restart
 
 Press the reset button on the Stick. It shows **Connecting** and then goes black once it is on WiFi. Press Key1 to see its IP address. If you skipped step 3, it starts [WiFi setup](#wifi-setup) instead.
 
@@ -140,9 +148,22 @@ python3 tally/test_parse.py
 - The UiFlow boot logo may appear at full brightness before the tally starts.
 - To change the startup brightness, edit `DEFAULT_BRIGHTNESS` in `tally/main.py`.
 
+## Building the installer image
+
+`docs/tally-sticks3.bin` is UiFlow2 firmware with `main.py` already on it. To rebuild it after changing `main.py`,
+follow the steps at the top of [tools/build_image.py](tools/build_image.py), then run:
+
+```bash
+python3 tools/build_image.py path/to/uiflow-...-sticks3-....bin
+```
+
+It refuses to write an image containing WiFi details, so build from a freshly erased Stick.
+
 ## Files
 
 - `tally/main.py`: the tally firmware
 - `tally/wifi_config.example.py`: template for your WiFi details
 - `tally/test_parse.py`: tests for the OSC parser, text wrapping and setup form
+- `docs/`: the web installer page and firmware image (served by GitHub Pages)
+- `tools/build_image.py`: builds the installer image
 - `BlinkTest/`: a simple screen-flash test sketch for the StickS3

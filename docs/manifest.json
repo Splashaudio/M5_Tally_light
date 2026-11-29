@@ -1,0 +1,12 @@
+{
+  "name": "M5 Tally Light",
+  "version": "1.0 (UiFlow2 2.5.5)",
+  "new_install_prompt_erase": true,
+  "new_install_improv_wait_time": 0,
+  "builds": [
+    {
+      "chipFamily": "ESP32-S3",
+      "parts": [{ "path": "tally-sticks3.bin", "offset": 0 }]
+    }
+  ]
+}

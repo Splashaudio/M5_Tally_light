@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>M5 Tally Installer</title>
+<script type="module" src="https://unpkg.com/esp-web-tools@10.4.0/dist/web/install-button.js?module"></script>
+<style>
+  :root { --bg: #ffffff; --fg: #1d1d1f; --muted: #5f6368; --accent: #e0002a; --card: #f4f4f6; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #121214; --fg: #f2f2f2; --muted: #a0a0a8; --accent: #ff3355; --card: #1e1e22; }
+  }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+         font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 40rem; margin: 0 auto; padding: 2rem 16px 4rem; }
+  h1 { margin: 0 0 .25rem; font-size: 1.8rem; }
+  h1 span { color: var(--accent); }
+  .lead { color: var(--muted); margin-top: 0; }
+  ol { padding-left: 1.25rem; }
+  li { margin: .6rem 0; }
+  .card { background: var(--card); border-radius: 12px; padding: 1rem 1.25rem; margin: 1.5rem 0; }
+  esp-web-install-button { display: block; margin: 1.5rem 0; }
+  esp-web-install-button button[slot=activate] {
+    font: inherit; font-weight: 600; color: #fff; background: var(--accent);
+    border: 0; border-radius: 8px; padding: .75rem 1.5rem; cursor: pointer; }
+  code { background: var(--card); padding: .1rem .35rem; border-radius: 4px; }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <h1><span>●</span> M5 Tally Light</h1>
+  <p class="lead">Install the tally firmware on an M5Stack StickS3 from this page. Works in Chrome or Edge on a computer.</p>
+
+  <div class="card">
+    <strong>1. Put the Stick in download mode</strong>
+    <ol>
+      <li>Plug the Stick into this computer with a USB-C data cable.</li>
+      <li>Hold the <b>power button</b> (side) until the <b>green LED blinks</b>, then let go. The screen stays dark.</li>
+    </ol>
+  </div>
+
+  <div class="card">
+    <strong>2. Install</strong>
+    <esp-web-install-button manifest="manifest.json">
+      <button slot="activate">Install tally firmware</button>
+      <span slot="unsupported">Your browser can't install from a web page. Open this page in Chrome or Edge on a computer.</span>
+      <span slot="not-allowed">This page must be opened over https.</span>
+    </esp-web-install-button>
+    <p>Pick the <code>usbmodem</code> / USB JTAG port, then confirm. Installing erases the Stick and takes about a minute.</p>
+  </div>
+
+  <div class="card">
+    <strong>3. Restart and connect to WiFi</strong>
+    <ol>
+      <li>Double-tap the power button to switch off, then press it once to switch on.</li>
+      <li>The screen shows <b>WiFi setup</b>. On your phone, join the <code>Tally-XXXX</code> network.</li>
+      <li>Open <code>http://192.168.4.1</code>, choose your network, enter the password and tap <b>Save and restart</b>.</li>
+    </ol>
+  </div>
+
+  <p>Then send OSC to port <code>8000</code> on the Stick's IP address (press Key1 to see it):
+     <code>/tally/onair</code>, <code>/tally/off</code>, <code>/tally/preview</code>.
+     See the <a href="https://github.com/Splashaudio/M5_Tally_light">project page</a> for all commands.</p>
+</main>
+</body>
+</html>
