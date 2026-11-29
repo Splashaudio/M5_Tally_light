@@ -1,9 +1,11 @@
 # M5 StickS3 tally light (UiFlow2 MicroPython).
-# Send OSC to <IP shown on screen>:8000, address /tally, arg 1 = on air (red), 0 = off (black).
-# Key1 (front button) shows WiFi + IP for 5 s while off air.
-# Accepts int, float, or True/False OSC args.
+# Send OSC to <IP shown on screen>:8000. /tally/onair = on air (red);
+# /tally/off or /tally/preview = off air (black). Arguments are ignored.
+# Key1 (front button) shows WiFi, IP and battery for 5 s while off air.
 # /message "text" shows text on screen (wrapped); /message "" clears it.
 # /lost beeps and flashes the screen white for 5 s.
+# /rick plays a short original jingle.
+# /screen 0-100 sets screen brightness in percent (20% at startup).
 import struct
 
 try:
@@ -11,11 +13,23 @@ try:
 except ImportError:
     SSID = PASSWORD = ""  # lets test_parse.py import this file on a fresh clone
 PORT = 8000
-ADDRESS = "/tally"
+ONAIR_ADDRESS = "/tally/onair"
+OFF_ADDRESSES = ("/tally/off", "/tally/preview")
 MSG_ADDRESS = "/message"
 LOST_ADDRESS = "/lost"
 LOST_MS = 5000
 FLASH_MS = 250  # half-period of the /lost flash
+RICK_ADDRESS = "/rick"
+SCREEN_ADDRESS = "/screen"
+DEFAULT_BRIGHTNESS = 20  # percent, at startup
+# Original jingle: (frequency Hz, length ms); 0 Hz = rest.
+C5, D5, E5, F5, G5, A5, B5, C6 = 523, 587, 659, 698, 784, 880, 988, 1047
+JINGLE = [
+    (C5, 150), (E5, 150), (G5, 150), (C6, 300), (0, 100),
+    (A5, 150), (G5, 150), (E5, 300), (0, 100),
+    (F5, 150), (A5, 150), (C6, 150), (B5, 300), (0, 100),
+    (G5, 150), (D5, 150), (E5, 150), (C5, 450),
+]
 INFO_MS = 5000  # how long Key1 shows WiFi + IP
 
 
@@ -79,6 +93,7 @@ def main():
     M5.Speaker.setVolume(200)
     lcd = M5.Lcd
     lcd.setRotation(1)
+    lcd.setBrightness(DEFAULT_BRIGHTNESS * 255 // 100)
 
     def show(colour, *lines):
         lcd.fillScreen(colour)
@@ -95,16 +110,17 @@ def main():
 
     def connect():
         show(0x000000, "Connecting", SSID)
-        if not wlan.isconnected():
-            wlan.disconnect()
-            wlan.connect(SSID, PASSWORD)
-            t = time.ticks_ms()
-            while not wlan.isconnected():
-                if time.ticks_diff(time.ticks_ms(), t) > 15000:  # retry a stuck attempt
+        t = None
+        while not wlan.isconnected():
+            if t is None or time.ticks_diff(time.ticks_ms(), t) > 15000:  # (re)try a stuck attempt
+                t = time.ticks_ms()
+                try:
                     wlan.disconnect()
                     wlan.connect(SSID, PASSWORD)
-                    t = time.ticks_ms()
-                time.sleep_ms(200)
+                except OSError as e:  # radio can be busy just after boot
+                    print("wifi connect error", e)
+                    t = time.ticks_add(t, -12000)  # try again in ~3 s
+            time.sleep_ms(200)
         ip = wlan.ifconfig()[0]
         print("tally listening on", ip, PORT)
         # fresh socket after every (re)connect, the IP may have changed
@@ -119,10 +135,15 @@ def main():
     info_until = 0  # ticks_ms when the Key1 info screen should go away
     lost_start = None  # ticks_ms when /lost arrived
     lost_phase = -1
+    rick_start = None  # ticks_ms when /rick arrived
+    rick_note = -1
 
     def render():
         if info_until and not on_air:
-            show(0x000000, "WiFi OK", SSID, ip)
+            bat = "Battery %d%%" % M5.Power.getBatteryLevel()
+            if M5.Power.isCharging():
+                bat += " chg"
+            show(0x000000, "WiFi OK", SSID, ip, bat)
             return
         lines = wrap(message, lcd.width() - 8, lcd.textWidth) if message else []
         if on_air:
@@ -159,6 +180,20 @@ def main():
                     M5.Speaker.tone(2000, FLASH_MS)
                 else:
                     render()
+        if rick_start is not None:
+            elapsed = time.ticks_diff(time.ticks_ms(), rick_start)
+            t, n = 0, 0
+            while n < len(JINGLE) and t + JINGLE[n][1] <= elapsed:
+                t += JINGLE[n][1]
+                n += 1
+            if n >= len(JINGLE):
+                rick_start = None
+                sock.settimeout(0.05)
+            elif n != rick_note:
+                rick_note = n
+                freq, ms = JINGLE[n]
+                if freq:
+                    M5.Speaker.tone(freq, ms - 20)  # small gap between notes
         try:
             data, _ = sock.recvfrom(512)
         except OSError:
@@ -169,10 +204,22 @@ def main():
             continue  # malformed packet
         if not msg:
             continue
-        if msg[0] == ADDRESS and msg[1] is not None:
-            on_air = bool(msg[1])
+        if msg[0] == ONAIR_ADDRESS:
+            on_air = True
+        elif msg[0] in OFF_ADDRESSES:
+            on_air = False
         elif msg[0] == MSG_ADDRESS:
             message = msg[1] if isinstance(msg[1], str) else ""
+        elif msg[0] == SCREEN_ADDRESS:
+            if isinstance(msg[1], (int, float)):
+                pct = min(100, max(0, msg[1]))
+                lcd.setBrightness(int(pct * 255 / 100))
+            continue
+        elif msg[0] == RICK_ADDRESS:
+            rick_start = time.ticks_ms()
+            rick_note = -1
+            sock.settimeout(0.01)  # tighter loop keeps note timing even
+            continue
         elif msg[0] == LOST_ADDRESS:
             lost_start = time.ticks_ms()
             lost_phase = -1
@@ -183,4 +230,12 @@ def main():
         render()
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except KeyboardInterrupt:
+        raise
+    except Exception as e:  # never leave a frozen tally: log and reboot
+        import sys, time, machine
+        sys.print_exception(e)
+        time.sleep(2)
+        machine.reset()
